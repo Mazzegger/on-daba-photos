@@ -18,12 +18,13 @@ items = json.load(open('prompts.json'))
 P = {it['id']: it for it in items}
 os.makedirs('out', exist_ok=True)
 binp = f'{W}/bin/sd-cli' if os.path.exists(f'{W}/bin/sd-cli') else f'{W}/bin/sd'
-for pid in ['004_0', '027_0', '257_0']:
+for pid in sys.argv[8].split(','):
     t0 = time.time()
     cmd = [binp, '-m', f'{W}/model.safetensors', '--vae', f'{W}/vae.safetensors', '-p', P[pid]['prompt'],
-           '-n', 'text, watermark, cartoon, illustration, blurry, deformed, plastic, oversaturated',
            '--cfg-scale', cfg, '--sampling-method', sampler, '--steps', steps, '-W', w, '-H', h, '-s', str(P[pid]['seed']),
            '-t', str(os.cpu_count()), '-o', f'out/{name}_{pid}.png']
     if sched != '-': cmd += ['--scheduler', sched]
+    if float(cfg) > 1: cmd += ['-n', 'text, watermark, cartoon, illustration, blurry, deformed, plastic']
     r = subprocess.run(cmd, env=dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(binp)))
     print(f'BENCH {name} {pid} rc={r.returncode} {time.time()-t0:.0f}s', flush=True)
+    subprocess.run('cd out && git add -A && git -c user.name=b -c user.email=b@b commit -qm b && git push -q -f $PUSH_URL HEAD', shell=True)

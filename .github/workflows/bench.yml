@@ -9,9 +9,9 @@ jobs:
       fail-fast: false
       matrix:
         cfg:
-          - "a 1216 832 5 dpm++2m karras 1.5"
-          - "b 1024 688 5 dpm++2m karras 1.5"
-          - "c 1216 832 6 euler_a sgm_uniform 1.2"
+          - "a 960 640 4 euler_a sgm_uniform 1.0 004_0,027_0"
+          - "b 1152 768 4 euler_a sgm_uniform 1.0 004_0,027_0"
+          - "c 768 512 5 dpm++2m karras 1.0 004_0,027_0"
     steps:
       - uses: actions/checkout@v4
       - name: prep
@@ -22,11 +22,9 @@ jobs:
           gh release download -R leejet/stable-diffusion.cpp -p '*Linux-Ubuntu-24.04-x86_64.zip'
           unzip -q *.zip -d x && cp x/* /mnt/w/bin/ && chmod +x /mnt/w/bin/* && ls /mnt/w/bin | head
           /mnt/w/bin/sd-cli --help | grep -iE "sampling-method|scheduler" | head -5
+      - name: init out
+        run: mkdir out && cd out && git init -q && git checkout -q -b bench-$(echo "${{ matrix.cfg }}" | cut -c1)
       - name: bench
+        env:
+          PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: python3 bench.py ${{ matrix.cfg }}
-      - name: push
-        if: always()
-        run: |
-          cd out && git init -q && git checkout -q -b bench-$(echo "${{ matrix.cfg }}" | cut -c1) && git add -A
-          git -c user.name=photo-bot -c user.email=photo-bot@users.noreply.github.com commit -qm bench
-          git push -q -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD
