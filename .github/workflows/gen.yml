@@ -29,7 +29,7 @@ jobs:
           B=$(find x -type f \( -name sd -o -name sd-cli \) 2>/dev/null | head -1)
           if [ -n "$B" ]; then cp -r "$(dirname "$B")"/* ../bin/ ; fi
           cd ..
-          if ! ls bin/sd bin/sd-cli 2>/dev/null; then
+          if [ ! -e bin/sd-cli ] && [ ! -e bin/sd ]; then
             git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp src
             cd src && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
             time (cmake --build build --config Release -j 4 --target sd-cli || cmake --build build --config Release -j 4 --target sd)
@@ -44,6 +44,8 @@ jobs:
   gen:
     needs: prep
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 350
     strategy:
       fail-fast: false
@@ -52,6 +54,8 @@ jobs:
         shard: ${{ fromJson(needs.prep.outputs.list) }}
     env:
       WORK: /mnt/w
+      PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - name: workspace on the big disk
@@ -66,8 +70,3 @@ jobs:
         run: |
           pip install pillow > /dev/null
           python3 gen.py ${{ matrix.shard }} ${{ inputs.shards }} "${{ inputs.only }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: img-${{ matrix.shard }}
-          path: out/
-          retention-days: 3
