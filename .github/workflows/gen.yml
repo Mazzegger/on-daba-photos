@@ -9,36 +9,59 @@ on:
         description: comma-separated ids to (re)generate, empty = all
         default: ''
 jobs:
-  plan:
+  prep:
     runs-on: ubuntu-latest
     outputs:
       list: ${{ steps.m.outputs.list }}
     steps:
       - id: m
         run: python3 -c "import json;print('list='+json.dumps(list(range(int('${{ inputs.shards }}')))))" >> $GITHUB_OUTPUT
+      - name: get stable-diffusion.cpp (prebuilt release, else build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          mkdir -p rel bin && cd rel
+          gh release view -R leejet/stable-diffusion.cpp --json tagName,assets --jq '.tagName, (.assets[].name)' || true
+          gh release download -R leejet/stable-diffusion.cpp -p '*Linux*x86_64*.zip' -p '*linux*x64*.zip' -p '*Ubuntu*.zip' || true
+          ls -la
+          for z in *.zip; do case "$z" in *[Vv]ulkan*|*[Cc][Uu][Dd][Aa]*|*rocm*|*sycl*|*opencl*) ;; *) unzip -o -q "$z" -d x && break;; esac; done || true
+          B=$(find x -type f \( -name sd -o -name sd-cli \) 2>/dev/null | head -1)
+          if [ -n "$B" ]; then cp -r "$(dirname "$B")"/* ../bin/ ; fi
+          cd ..
+          if ! ls bin/sd bin/sd-cli 2>/dev/null; then
+            git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp src
+            cd src && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
+            time (cmake --build build --config Release -j 4 --target sd-cli || cmake --build build --config Release -j 4 --target sd)
+            cp build/bin/* ../bin/ ; cd ..
+          fi
+          ls -la bin; (bin/sd-cli --help || bin/sd --help) | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdbin
+          path: bin/
+          retention-days: 3
   gen:
-    needs: plan
+    needs: prep
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 20
       matrix:
-        shard: ${{ fromJson(needs.plan.outputs.list) }}
+        shard: ${{ fromJson(needs.prep.outputs.list) }}
     env:
       WORK: /mnt/w
     steps:
       - uses: actions/checkout@v4
       - name: workspace on the big disk
         run: sudo mkdir -p /mnt/w && sudo chown $USER /mnt/w && df -h / /mnt && nproc && free -g
-      - name: build stable-diffusion.cpp
-        run: |
-          git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp /mnt/w/sdcpp
-          cd /mnt/w/sdcpp && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON > /dev/null
-          cmake --build build --config Release -j $(nproc) > /dev/null
-          ls build/bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdbin
+          path: /mnt/w/bin
       - name: download FLUX.1 schnell
-        run: python3 setup.py
+        run: chmod +x /mnt/w/bin/* && time python3 setup.py
       - name: generate
         run: |
           pip install pillow > /dev/null

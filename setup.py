@@ -35,9 +35,9 @@ for k, (repo, name) in choice.items():
     paths[k] = dst
     print(k, dst, os.path.getsize(dst) // 2**20, 'MiB', flush=True)
 for cand in ['sd-cli', 'sd']:
-    p = f'{W}/sdcpp/build/bin/{cand}'
+    p = f'{W}/bin/{cand}'
     if os.path.exists(p):
         paths['bin'] = p; break
-assert 'bin' in paths, os.listdir(f'{W}/sdcpp/build/bin')
+assert 'bin' in paths, os.listdir(f'{W}/bin')
 json.dump(paths, open(f'{W}/paths.json', 'w'))
 print(paths)

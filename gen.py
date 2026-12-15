@@ -21,7 +21,8 @@ for it in mine:
     cmd = [sd['bin'], '--diffusion-model', sd['flux'], '--vae', sd['vae'], '--clip_l', sd['clip'], '--t5xxl', sd['t5'],
            '-p', it['prompt'], '--cfg-scale', '1.0', '--sampling-method', 'euler', '--steps', str(it.get('steps', 4)),
            '-W', str(it['w']), '-H', str(it['h']), '-s', str(it['seed']), '-t', str(os.cpu_count()), '-o', f"{W}/tmp.png"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(sd['bin']))
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if r.returncode != 0 or not os.path.exists(f'{W}/tmp.png'):
         print('FAIL', it['id'], r.stdout[-800:], r.stderr[-800:], flush=True)
         continue
