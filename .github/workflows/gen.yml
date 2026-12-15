@@ -1,0 +1,50 @@
+name: generate-photos
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: number of parallel jobs
+        default: '20'
+      only:
+        description: comma-separated ids to (re)generate, empty = all
+        default: ''
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.m.outputs.list }}
+    steps:
+      - id: m
+        run: python3 -c "import json;print('list='+json.dumps(list(range(int('${{ inputs.shards }}')))))" >> $GITHUB_OUTPUT
+  gen:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.list) }}
+    env:
+      WORK: /mnt/w
+    steps:
+      - uses: actions/checkout@v4
+      - name: workspace on the big disk
+        run: sudo mkdir -p /mnt/w && sudo chown $USER /mnt/w && df -h / /mnt && nproc && free -g
+      - name: build stable-diffusion.cpp
+        run: |
+          git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp /mnt/w/sdcpp
+          cd /mnt/w/sdcpp && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON > /dev/null
+          cmake --build build --config Release -j $(nproc) > /dev/null
+          ls build/bin
+      - name: download FLUX.1 schnell
+        run: python3 setup.py
+      - name: generate
+        run: |
+          pip install pillow > /dev/null
+          python3 gen.py ${{ matrix.shard }} ${{ inputs.shards }} "${{ inputs.only }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: img-${{ matrix.shard }}
+          path: out/
+          retention-days: 3

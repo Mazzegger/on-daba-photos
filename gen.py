@@ -1,0 +1,30 @@
+"""Generate the recipe photos of one shard with stable-diffusion.cpp + FLUX.1 schnell (Apache-2.0).
+Usage: python gen.py SHARD NSHARDS [ONLY_IDS_COMMA_SEPARATED]"""
+import json, os, subprocess, sys, time
+from PIL import Image
+
+shard, nshards = int(sys.argv[1]), int(sys.argv[2])
+only = set(sys.argv[3].split(',')) if len(sys.argv) > 3 and sys.argv[3] else None
+W = os.environ.get('WORK', '/mnt/w')
+items = json.load(open('prompts.json'))
+if only:
+    items = [it for it in items if it['id'] in only]
+mine = [it for k, it in enumerate(items) if k % nshards == shard]
+os.makedirs('out', exist_ok=True)
+sd = json.load(open(f'{W}/paths.json'))
+print(f'shard {shard}/{nshards}: {len(mine)} images', flush=True)
+for it in mine:
+    dst = f"out/{it['id']}.jpg"
+    if os.path.exists(dst):
+        continue
+    t0 = time.time()
+    cmd = [sd['bin'], '--diffusion-model', sd['flux'], '--vae', sd['vae'], '--clip_l', sd['clip'], '--t5xxl', sd['t5'],
+           '-p', it['prompt'], '--cfg-scale', '1.0', '--sampling-method', 'euler', '--steps', str(it.get('steps', 4)),
+           '-W', str(it['w']), '-H', str(it['h']), '-s', str(it['seed']), '-t', str(os.cpu_count()), '-o', f"{W}/tmp.png"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(f'{W}/tmp.png'):
+        print('FAIL', it['id'], r.stdout[-800:], r.stderr[-800:], flush=True)
+        continue
+    Image.open(f'{W}/tmp.png').convert('RGB').save(dst, quality=93)
+    os.remove(f'{W}/tmp.png')
+    print(f"ok {it['id']} {time.time() - t0:.0f}s", flush=True)
