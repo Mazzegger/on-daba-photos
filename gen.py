@@ -32,9 +32,9 @@ for it in mine:
            '-p', it['prompt'], '--cfg-scale', '1.0', '--sampling-method', 'euler', '--steps', str(it.get('steps', 4)),
            '-W', str(it['w']), '-H', str(it['h']), '-s', str(it['seed']), '-t', str(os.cpu_count()), '-o', f"{W}/tmp.png"]
     env = dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(sd['bin']))
-    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    r = subprocess.run(cmd, env=env, timeout=3000)
     if r.returncode != 0 or not os.path.exists(f'{W}/tmp.png'):
-        print('FAIL', it['id'], r.stdout[-800:], r.stderr[-800:], flush=True)
+        print('FAIL', it['id'], r.returncode, flush=True)
         continue
     Image.open(f'{W}/tmp.png').convert('RGB').save(dst, quality=93)
     os.remove(f'{W}/tmp.png')
