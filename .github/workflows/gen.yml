@@ -8,6 +8,9 @@ on:
       only:
         description: comma-separated ids to (re)generate, empty = all
         default: ''
+      prefix:
+        description: branch prefix for this batch
+        default: ''
 jobs:
   prep:
     runs-on: ubuntu-latest
@@ -56,7 +59,7 @@ jobs:
     env:
       WORK: /mnt/w
       PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
-      SHARD: ${{ matrix.shard }}
+      SHARD: ${{ inputs.prefix }}${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
       - name: workspace on the big disk
