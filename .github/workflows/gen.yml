@@ -30,6 +30,7 @@ jobs:
           if [ -n "$B" ]; then cp -r "$(dirname "$B")"/* ../bin/ ; fi
           cd ..
           if [ ! -e bin/sd-cli ] && [ ! -e bin/sd ]; then
+            echo build
             git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp src
             cd src && cmake -B build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
             time (cmake --build build --config Release -j 4 --target sd-cli || cmake --build build --config Release -j 4 --target sd)
@@ -64,7 +65,7 @@ jobs:
         with:
           name: sdbin
           path: /mnt/w/bin
-      - name: download FLUX.1 schnell
+      - name: download RealVisXL Lightning
         run: chmod +x /mnt/w/bin/* && time python3 setup.py
       - name: generate
         run: |
